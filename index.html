@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>First Street — Rev Ops Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0a1628;--navy2:#0f1e35;--gold:#e8b84b;--gold2:#c9993a;
+  --gold-faint:rgba(201,153,58,0.12);--cream:#e8e0d0;--muted:#8a9aaa;
+  --dim:#4a5a6a;--border:rgba(201,153,58,0.15);
+}
+html,body{height:100%;background:var(--navy);color:var(--cream);font-family:'DM Sans',system-ui,sans-serif;font-size:14px;line-height:1.6}
+.app{display:flex;flex-direction:column;height:100vh}
+.header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--border);background:rgba(255,255,255,0.01);flex-shrink:0}
+.header-title{font-family:'Playfair Display',serif;font-size:22px;font-weight:600;color:var(--gold);letter-spacing:.02em}
+.header-sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:.18em;text-transform:uppercase;margin-top:2px}
+.status{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.5);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.status-lbl{font-family:'DM Mono',monospace;font-size:11px;color:var(--dim)}
+.body{display:flex;flex:1;min-height:0}
+.sidebar{width:220px;flex-shrink:0;border-right:1px solid var(--border);padding:24px 14px;display:flex;flex-direction:column;gap:5px;overflow-y:auto}
+.sidebar-lbl{font-family:'DM Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:.15em;text-transform:uppercase;padding:0 6px;margin-bottom:6px}
+.nav-btn{display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;text-align:left;transition:all .18s;width:100%}
+.nav-btn:hover{background:var(--gold-faint);color:var(--gold);border-color:rgba(201,153,58,.3)}
+.nav-btn.active{background:rgba(201,153,58,.14);color:var(--gold);border-color:var(--gold2)}
+.divider{height:1px;background:linear-gradient(90deg,transparent,rgba(201,153,58,.2),transparent);margin:8px 2px}
+.main{flex:1;display:flex;flex-direction:column;padding:28px 32px;gap:18px;overflow-y:auto;min-width:0}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.empty-icon{font-size:52px}
+.empty-title{font-family:'Playfair Display',serif;font-size:20px;color:#3a4a5a}
+.empty-sub{font-size:13px;color:#2a3a4a;max-width:360px;line-height:1.65}
+.analysis-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.analysis-title{font-family:'Playfair Display',serif;font-size:21px;font-weight:600;color:var(--cream)}
+.analysis-desc{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);margin-top:4px}
+.run-btn{flex-shrink:0;background:linear-gradient(135deg,#c9993a,#e8b84b);border:none;color:#0a1628;padding:11px 26px;border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;transition:all .2s;box-shadow:0 4px 18px rgba(201,153,58,.28)}
+.run-btn:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(201,153,58,.4)}
+.run-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.sep{height:1px;background:linear-gradient(90deg,rgba(201,153,58,.2),transparent)}
+.loading{display:flex;flex-direction:column;gap:10px;padding:12px 0}
+.loading-row{display:flex;align-items:center;gap:10px}
+.loading-dot{width:9px;height:9px;border-radius:50%;background:var(--gold2);animation:pulse 1.4s ease-in-out infinite}
+.loading-text{font-family:'DM Mono',monospace;font-size:13px;color:var(--gold2)}
+.loading-sub{font-family:'DM Mono',monospace;font-size:11px;color:var(--dim)}
+.error-box{background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:14px 18px;color:#f87171;font-family:'DM Mono',monospace;font-size:13px}
+.badges{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.badge-lbl{font-family:'DM Mono',monospace;font-size:11px;color:var(--dim);margin-right:4px}
+.badge{display:inline-flex;align-items:center;gap:4px;background:rgba(201,153,58,.09);border:1px solid rgba(201,153,58,.2);color:var(--gold2);padding:3px 9px;border-radius:20px;font-family:'DM Mono',monospace;font-size:11px}
+.result-card{background:rgba(255,255,255,.025);border:1px solid rgba(201,153,58,.13);border-radius:12px;padding:26px 30px;line-height:1.78;font-size:14px;overflow-y:auto;max-height:520px;scrollbar-width:thin;scrollbar-color:rgba(201,153,58,.25) transparent}
+.result-card::-webkit-scrollbar{width:4px}
+.result-card::-webkit-scrollbar-thumb{background:rgba(201,153,58,.25);border-radius:2px}
+.result-card h1{font-family:'Playfair Display',serif;font-size:22px;color:var(--gold);margin:20px 0 10px;font-weight:600}
+.result-card h2{font-family:'Playfair Display',serif;font-size:18px;color:var(--gold);margin:18px 0 8px;font-weight:600;border-bottom:1px solid rgba(201,153,58,.18);padding-bottom:6px}
+.result-card h3{font-family:'DM Sans',sans-serif;font-size:13px;color:var(--gold2);margin:14px 0 6px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.result-card strong{color:#f0e8d8}
+.result-card em{color:var(--muted);font-style:italic}
+.result-card code{background:rgba(201,153,58,.09);color:var(--gold);padding:1px 6px;border-radius:3px;font-family:'DM Mono',monospace;font-size:12px}
+.result-card p{margin:8px 0}
+.result-card ul,.result-card ol{padding-left:20px;margin:8px 0}
+.result-card li{margin:4px 0}
+.result-card table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+.result-card th{background:rgba(201,153,58,.1);color:var(--gold2);padding:8px 12px;text-align:left;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid rgba(201,153,58,.15)}
+.result-card td{padding:7px 12px;border:1px solid rgba(255,255,255,.05);color:var(--cream);vertical-align:top}
+.result-card tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.result-card blockquote{border-left:3px solid var(--gold2);padding-left:14px;color:var(--muted);margin:10px 0}
+.result-card hr{border:none;border-top:1px solid rgba(201,153,58,.15);margin:16px 0}
+.custom-textarea{width:100%;background:rgba(255,255,255,.03);border:1px solid rgba(201,153,58,.2);border-radius:8px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:13px;line-height:1.65;padding:14px 16px;resize:vertical;min-height:130px;outline:none;transition:border-color .2s}
+.custom-textarea:focus{border-color:rgba(201,153,58,.45)}
+.custom-textarea::placeholder{color:rgba(138,154,170,.45)}
+.custom-hint{font-family:'DM Mono',monospace;font-size:11px;color:#2a3a4a;margin-top:8px}
+.footer{border-top:1px solid rgba(201,153,58,.08);padding:11px 32px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.footer-note{font-family:'DM Mono',monospace;font-size:11px;color:#2a3a4a}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div>
+      <div class="header-title">First Street</div>
+      <div class="header-sub">Revenue Operations Command Center</div>
+    </div>
+    <div class="status">
+      <div class="dot"></div>
+      <span class="status-lbl">HubSpot Connected</span>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="sidebar">
+      <div class="sidebar-lbl">Analyses</div>
+      <button class="nav-btn" onclick="select('pipeline_health')"><span>⚡</span> Pipeline Health</button>
+      <button class="nav-btn" onclick="select('segment_performance')"><span>📊</span> Segment Performance</button>
+      <button class="nav-btn" onclick="select('renewal_retention')"><span>🔄</span> Renewal Retention</button>
+      <button class="nav-btn" onclick="select('rep_productivity')"><span>👥</span> Rep Productivity</button>
+      <button class="nav-btn" onclick="select('gtm_signals')"><span>🎯</span> GTM &amp; PMF Signals</button>
+      <div class="divider"></div>
+      <button class="nav-btn" onclick="select('custom')"><span>✏️</span> Custom Query</button>
+    </div>
+
+    <div class="main" id="main">
+      <div class="empty">
+        <div class="empty-icon">📈</div>
+        <div class="empty-title">Select an analysis to begin</div>
+        <div class="empty-sub">Each analysis pulls live data from HubSpot and applies First Street's ARR recognition rules, segment groupings, and hygiene checks automatically.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="footer-note">ARR keyed off start_date &bull; One-Time excluded from ARR &bull; Segments: FS / RE / Gov / Corp</span>
+    <span class="footer-note" id="today"></span>
+  </div>
+</div>
+
+<script>
+document.getElementById('today').textContent = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+const ANALYSES = {
+  pipeline_health: {
+    label: 'Pipeline Health', icon: '⚡',
+    desc: 'Flags, coverage by quarter, stage distribution, rep hygiene scores',
+    prompt: `You are an embedded Rev Ops analyst for First Street, a climate risk data company. Pull active Net-New Pipeline deals (pipeline ID: 719339375). Exclude Closed Lost (stage IDs: 1048994344, 1054878283).
+
+Rules:
+- One-Time deals (dealtype="One-Time") are NOT ARR — report separately
+- ARR types: newbusiness, existingbusiness, Upsell, Additional Year
+- Stage weights: Identification 10%, Use Case Discovery 20%, Evaluation 40%, Proposal & Negotiation 70%, Contracting 90%
+
+Report:
+1. **Immediate Flags**: past close dates still active, stale 60+ days, null amounts
+2. **Coverage by Quarter**: weighted pipeline by quarter, flag thin ones
+3. **Stage Distribution**: deal count + dollars per stage
+4. **Rep Hygiene** (Merrina 75417515, Hugh 1123663821, Montano 2061481279, Barrett 1006435229): stale deals, null amounts, past close dates per rep
+5. **Top 5 Deals to Action**: ranked by value × stage × recency
+
+Lead with the 2-3 most critical insights. Use specific deal names and amounts.`
+  },
+  segment_performance: {
+    label: 'Segment Performance', icon: '📊',
+    desc: 'Pipeline concentration, win rates, ACV, One-Time vs ARR, GTM signals by vertical',
+    prompt: `You are an embedded Rev Ops analyst for First Street. Pull active Net-New Pipeline (719339375, exclude Closed Lost) and Renewals Pipeline (156414855).
+
+Segment groupings:
+- Financial Services: Banks, Asset Managers, Asset Owners, Alternative Investors
+- Real Estate: Real Estate Investment Firms, Developers
+- Government/Institutional: Government, Academic
+- Corporate: Corporations, Infrastructure, Professional Services
+
+Rules:
+- EXCLUDE dealtype="One-Time" from ARR metrics — show in separate table
+- EXCLUDE dealtype="non_revenue" entirely
+
+Report:
+1. **Pipeline by Segment (ARR only)**: count, $, weighted $, avg ACV, % of total
+2. **One-Time Revenue by Segment**: separate table
+3. **GTM Signal**: where traction is strongest vs weakest
+4. **Political Risk ⚠️**: List every open deal in Banks and Government with amount and stage
+5. **Segment Recommendations**: Double Down / Fix Conversion / Invest to Build / Deprioritize
+
+Lead with the sharpest 2-3 GTM insights.`
+  },
+  renewal_retention: {
+    label: 'Renewal Retention', icon: '🔄',
+    desc: 'ARR retention by segment, churn patterns, at-risk accounts next 90 days',
+    prompt: `You are an embedded Rev Ops analyst for First Street. Pull all Renewal Pipeline deals (pipeline ID: 156414855).
+
+Stages: Closed Won (262787089, 262787090), Closed Lost/Churn (262787091), plus all open stages.
+
+Segment groupings same as Net-New. Political risk tiers:
+- HIGH: Banks (regulatory risk), Government (budget cuts)
+- MODERATE: Academic (grant-dependent), Asset Owners (mandate risk)
+- LOWER: Asset Managers, Real Estate, Corporations
+
+Calculate:
+1. **ARR Retention % by Segment**: won ARR / (won + churned ARR) — sort worst-first
+2. **Count Retention % by Segment**
+3. **Year-over-Year Trend**: 2023, 2024, 2025, 2026 YTD
+4. **Political Risk Spotlight ⚠️**: For Banks AND Government — list every historical churn event AND every upcoming renewal (next 180 days) with amounts
+5. **At-Risk Renewals**: next 90 days, not yet in Contracting
+
+Lead with the retention number that will most surprise leadership.`
+  },
+  rep_productivity: {
+    label: 'Rep Productivity', icon: '👥',
+    desc: 'Pipeline creation, Closed Won, deal mix, hygiene scores by rep',
+    prompt: `You are an embedded Rev Ops analyst for First Street. Pull Net-New Pipeline (719339375) for all reps.
+
+Reps: Merrina (75417515), Hugh (1123663821), Montano (2061481279), Barrett (1006435229)
+Closed Won stages: 1048994343, 1054608794
+Stage weights: ID 10%, UCD 20%, Eval 40%, P&N 70%, Contracting 90%
+
+For each rep:
+1. Active pipeline: deal count, total $, weighted $
+2. Closed Won QTD and YTD
+3. Early-stage % (Identification + UCD of their total) — flag if >60%
+4. Hygiene score: null amounts + past close dates + stale 60d+
+5. One-Time deal count (dealtype="One-Time") — note: excluded from ARR quota
+
+Output a side-by-side comparison table, then flag the rep with the most urgent hygiene issue.
+Note: One-Time deals do NOT count toward ARR quota attainment.`
+  },
+  gtm_signals: {
+    label: 'GTM & PMF Signals', icon: '🎯',
+    desc: 'Win rates by segment, underinvested verticals, strategic recommendations',
+    prompt: `You are an embedded Rev Ops analyst for First Street. Pull from Net-New Pipeline (719339375):
+- All Closed Won (stages 1048994343, 1054608794) — all time
+- All Closed Lost (stages 1048994344, 1054878283) — all time
+- Current active pipeline
+
+Exclude dealtype="One-Time" and "non_revenue" from all ARR analysis.
+
+TAM context:
+- Financial Services: HIGH TAM, most concentrated segment
+- Real Estate: Moderate TAM, strong early traction
+- Government: Large TAM, political risk rising, watch churn
+- Academic: Small ACV, high volume potential
+- Corporate: Under-penetrated, one-time risk higher
+
+Analyze:
+1. Win rate by segment (CW / CW+CL)
+2. Pipeline concentration vs win rate — flag efficiency gaps and underinvested segments
+3. Median ACV by segment
+4. Sales cycle by segment (createdate to closedate)
+5. One-Time pattern: which segments generate one-time vs recurring — PMF signal?
+6. TAM gaps: addressable but absent from pipeline
+
+End with a strategic call per segment: **Double Down / Fix Conversion / Invest to Build / Deprioritize**`
+  }
+};
+
+let current = null;
+
+function select(id) {
+  current = id;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach((b,i) => {
+    const ids = ['pipeline_health','segment_performance','renewal_retention','rep_productivity','gtm_signals','custom'];
+    if (ids[i] === id) b.classList.add('active');
+  });
+
+  const main = document.getElementById('main');
+  if (id === 'custom') {
+    main.innerHTML = `
+      <div class="analysis-header">
+        <div>
+          <div class="analysis-title">✏️ Custom Query</div>
+          <div class="analysis-desc">Ask anything about your pipeline — all HubSpot schema and ARR rules pre-loaded</div>
+        </div>
+        <button class="run-btn" id="runBtn" onclick="runCustom()">Run Query</button>
+      </div>
+      <div class="sep"></div>
+      <textarea class="custom-textarea" id="customPrompt" placeholder='E.g. "Which deals in Evaluation have been stuck for 45+ days? List by owner with amounts."'></textarea>
+      <div class="custom-hint">HubSpot context pre-loaded: pipeline IDs · stage weights · segment groupings · ARR rules · owner IDs</div>
+      <div id="output"></div>
+    `;
+    return;
+  }
+
+  const a = ANALYSES[id];
+  main.innerHTML = `
+    <div class="analysis-header">
+      <div>
+        <div class="analysis-title">${a.icon} ${a.label}</div>
+        <div class="analysis-desc">${a.desc}</div>
+      </div>
+      <button class="run-btn" id="runBtn" onclick="runAnalysis()">Run Analysis</button>
+    </div>
+    <div class="sep"></div>
+    <div id="output"></div>
+  `;
+}
+
+function showLoading() {
+  document.getElementById('output').innerHTML = `
+    <div class="loading">
+      <div class="loading-row">
+        <div class="loading-dot"></div>
+        <span class="loading-text">Querying HubSpot via MCP…</span>
+      </div>
+      <div class="loading-sub">Applying ARR recognition rules · Segmenting by vertical · Running hygiene checks</div>
+    </div>
+  `;
+}
+
+function renderResult(data) {
+  const texts = data.content.filter(b => b.type === 'text').map(b => b.text).join('\n\n');
+  const tools = data.content.filter(b => b.type === 'mcp_tool_use').map(b => b.name);
+  let html = '';
+  if (tools.length) {
+    html += `<div class="badges" style="margin-bottom:12px"><span class="badge-lbl">HubSpot calls:</span>${tools.map(t=>`<span class="badge">⚡ ${t}</span>`).join('')}</div>`;
+  }
+  html += `<div class="result-card">${marked(texts)}</div>`;
+  document.getElementById('output').innerHTML = html;
+}
+
+function marked(md) {
+  return md
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/^# (.+)$/gm,'<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,'<em>$1</em>')
+    .replace(/`(.+?)`/g,'<code>$1</code>')
+    .replace(/^---$/gm,'<hr>')
+    .replace(/^\| (.+) \|$/gm, (match) => {
+      const cells = match.slice(2,-2).split(' | ');
+      if (cells.every(c => /^[-:]+$/.test(c.trim()))) return '';
+      return '<tr>' + cells.map(c => `<td>${c}</td>`).join('') + '</tr>';
+    })
+    .replace(/(<tr>.*<\/tr>\n?)+/g, m => `<table>${m.replace(/<tr><td>([^<]+)<\/td>/g,'<tr><th>$1</th>').replace(/<\/th>(<td>)/g,'</th><th>').replace(/<\/th><\/tr>\n(<tr><td>)/,'</th></tr><tbody><tr><td>')}</table>`)
+    .replace(/^[-•] (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g,'<ul>$&</ul>')
+    .replace(/\n\n/g,'</p><p>')
+    .replace(/^(?!<[hultb])(.+)$/gm,'<p>$1</p>')
+    .replace(/<p><\/p>/g,'');
+}
+
+async function runAnalysis() {
+  if (!current || current === 'custom') return;
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.textContent = 'Running…';
+  showLoading();
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{role:'user', content: ANALYSES[current].prompt}],
+        mcp_servers: [{type:'url', url:'https://mcp.hubspot.com/anthropic', name:'hubspot-mcp'}]
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error?.message || 'API error');
+    renderResult(data);
+  } catch(e) {
+    document.getElementById('output').innerHTML = `<div class="error-box">⚠ ${e.message}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Run Analysis';
+  }
+}
+
+async function runCustom() {
+  const prompt = document.getElementById('customPrompt').value.trim();
+  if (!prompt) return;
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.textContent = 'Running…';
+  showLoading();
+
+  const systemContext = `You are an embedded Rev Ops analyst for First Street. HubSpot context:
+- Net-New Pipeline: 719339375 | Renewal Pipeline: 156414855
+- Stages: Identification (1048994338, 10%), Use Case Discovery (1048994339, 20%), Evaluation (1048994340, 40%), Proposal & Negotiation (1048994341, 70%), Contracting (1048994342, 90%), Closed Won (1048994343, 1054608794), Closed Lost (1048994344, 1054878283)
+- Owners: Merrina 75417515, Hugh 1123663821, Montano 2061481279, Barrett 1006435229
+- ARR types: newbusiness, existingbusiness, Upsell, Additional Year | Non-ARR: One-Time, Paid Trial | Exclude: non_revenue
+- ARR keyed off start_date not closedate
+- Segments: Banks/Asset Managers/Asset Owners/Alt Investors = Financial Services; Real Estate Investment Firms/Developers = Real Estate; Government/Academic = Gov-Institutional; Corporations/Infrastructure/Professional Services = Corporate
+
+User query: ${prompt}`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{role:'user', content: systemContext}],
+        mcp_servers: [{type:'url', url:'https://mcp.hubspot.com/anthropic', name:'hubspot-mcp'}]
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error?.message || 'API error');
+    renderResult(data);
+  } catch(e) {
+    document.getElementById('output').innerHTML = `<div class="error-box">⚠ ${e.message}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Run Query';
+  }
+}
+</script>
+</body>
+</html>
